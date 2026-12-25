@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>不要误判文献：流传学监控室（多结局版）</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Courier New","Songti SC",monospace;
+    background:#0d1117;color:#c9d1d9;
+    height:100vh;overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  header{
+    background:#161b22;border-bottom:1px solid #30363d;
+    padding:10px 20px;display:flex;justify-content:space-between;align-items:center;
+    flex-shrink:0;flex-wrap:wrap;gap:8px;
+  }
+  header h1{font-size:.95rem;color:#58a6ff;letter-spacing:1px}
+  .stats{display:flex;gap:16px;font-size:.78rem;flex-wrap:wrap}
+  .stat b{color:#f0b429}
+  .stat.danger b{color:#f85149}
+  .stat.ethic b{color:#a371f7}
+
+  .main{display:flex;flex:1;overflow:hidden}
+  .sidebar{
+    width:250px;background:#0d1117;border-right:1px solid #30363d;
+    overflow-y:auto;padding:10px;flex-shrink:0;
+  }
+  .case-item{
+    padding:9px;border:1px solid #30363d;border-radius:6px;
+    margin-bottom:8px;cursor:pointer;font-size:.78rem;
+    background:#161b22;transition:.2s;position:relative;
+  }
+  .case-item:hover{background:#1f2937;border-color:#58a6ff}
+  .case-item.active{border-color:#f0b429;background:#1c2128}
+  .case-item.solved{opacity:.55;border-color:#238636}
+  .case-item .tag{
+    position:absolute;top:5px;right:5px;font-size:.62rem;
+    padding:1px 4px;border-radius:3px;
+  }
+  .tag.open{background:#30363d;color:#8b949e}
+  .tag.done{background:#238636;color:#fff}
+  .case-item h3{font-size:.8rem;margin-bottom:3px;color:#e6edf3}
+
+  .stage{flex:1;display:flex;flex-direction:column;overflow:hidden;padding:12px;gap:10px}
+  .monitor-box{
+    background:#010409;border:1px solid #30363d;border-radius:8px;
+    padding:14px;flex:1;overflow-y:auto;position:relative;
+  }
+  .monitor-box::before{
+    content:"● REC";position:absolute;top:8px;right:12px;
+    color:#f85149;font-size:.68rem;animation:blink 1.2s infinite;
+  }
+  @keyframes blink{50%{opacity:.2}}
+
+  .case-title{color:#58a6ff;font-size:1rem;margin-bottom:6px}
+  .case-desc{line-height:1.7;font-size:.85rem;color:#b1bac4;margin-bottom:10px}
+  .clue-list{display:flex;flex-direction:column;gap:7px}
+  .clue-btn{
+    background:#161b22;border:1px dashed #484f58;color:#c9d1d9;
+    padding:9px 11px;border-radius:5px;text-align:left;
+    cursor:pointer;font-size:.8rem;font-family:inherit;transition:.2s;
+  }
+  .clue-btn:hover{border-color:#58a6ff;background:#1f2937}
+  .clue-btn:disabled{opacity:.45;cursor:not-allowed;border-style:solid}
+  .clue-btn.found{border-color:#f0b429;background:#2d2410;color:#f0b429}
+
+  .bottom-panel{
+    background:#161b22;border:1px solid #30363d;border-radius:8px;
+    padding:10px;display:flex;flex-direction:column;gap:8px;flex-shrink:0;
+  }
+  .evidence-bar{display:flex;gap:7px;flex-wrap:wrap;font-size:.72rem}
+  .ev-chip{
+    padding:2px 7px;border-radius:12px;border:1px solid #58a6ff;
+    color:#58a6ff;background:#0d1b2a;
+  }
+  .ev-chip.missing{border-color:#484f58;color:#6e7681;border-style:dashed}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .action-btn{
+    padding:7px 13px;border-radius:5px;border:1px solid #30363d;
+    background:#21262d;color:#e6edf3;cursor:pointer;font-size:.78rem;font-family:inherit;
+    transition:.2s;
+  }
+  .action-btn:hover{background:#30363d}
+  .action-btn.primary{background:#238636;border-color:#2ea043;color:#fff;font-weight:bold}
+  .action-btn.primary:hover{background:#2ea043}
+  .action-btn.primary:disabled{background:#21262d;color:#6e7681;border-color:#30363d;cursor:not-allowed}
+  .action-btn.danger{border-color:#da3633;color:#f85149}
+  .action-btn.ethic{border-color:#a371f7;color:#d2a8ff}
+
+  .log-box{
+    height:75px;overflow-y:auto;background:#010409;
+    border:1px solid #30363d;padding:7px;font-size:.73rem;color:#8b949e;
+    line-height:1.5;font-family:monospace;
+  }
+  .log-warn{color:#f85149}
+  .log-ok{color:#3fb950}
+  .log-info{color:#58a6ff}
+  .log-ethic{color:#a371f7}
+
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.8);
+    display:none;justify-content:center;align-items:center;z-index:99;padding:20px;
+  }
+  .modal{
+    background:#161b22;border:1px solid #58a6ff;border-radius:8px;
+    max-width:520px;width:100%;padding:20px;max-height:85vh;overflow-y:auto;
+  }
+  .modal h2{color:#f0b429;font-size:1rem;margin-bottom:8px}
+  .modal p{font-size:.82rem;line-height:1.7;color:#c9d1d9;margin-bottom:12px}
+  .verdict-options{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+  .v-opt{
+    padding:10px;border:1px solid #30363d;background:#0d1117;
+    color:#c9d1d9;cursor:pointer;border-radius:5px;text-align:left;font-size:.8rem;font-family:inherit;
+  }
+  .v-opt:hover{border-color:#58a6ff}
+  .ending-box{
+    background:#0d1117;border-left:4px solid #f0b429;padding:12px;margin:10px 0;
+    font-size:.82rem;line-height:1.7;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>不要误判文献：流传学监控室（多结局版）</h1>
+  <div class="stats">
+    <div class="stat">精力：<b id="energyVal">14</b></div>
+    <div class="stat">声誉：<b id="repVal">100</b></div>
+    <div class="stat danger">误判：<b id="warnVal">0</b>/3</div>
+    <div class="stat ethic">伦理越界：<b id="ethicVal">0</b>/5</div>
+  </div>
+</header>
+
+<div class="main">
+  <aside class="sidebar" id="caseList"></aside>
+  <section class="stage">
+    <div class="monitor-box" id="monitorBox"></div>
+    <div class="bottom-panel">
+      <div class="evidence-bar" id="evidenceBar"></div>
+      <div class="actions" id="actionBar"></div>
+      <div class="log-box" id="logBox"></div>
+    </div>
+  </section>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+/* ================== 数据：7个PPT案例 ================== */
+const CASES = [
+  {
+    id: 'luxun', title: '窗口A：尼采 → 鲁迅',
+    desc: '鲁迅《文化偏至论》：“掊物质而张灵明，任个人而排众数”。疑似受尼采影响，需实证论据确认流传链条。',
+    form: 'single',
+    clues: [
+      { id:'c1', type:'作家自述', label:'查阅鲁迅留日日记与购书记录', found:false, detail:'【作家自述】鲁迅留日期间购读尼采相关文献。' },
+      { id:'c2', type:'批评家论述', label:'调阅《鲁迅与尼采》批评文集', found:false, detail:'【批评家论述】学界考证鲁迅对尼采“超人”思想的本土化。' },
+      { id:'c3', type:'文本翻译', label:'提取尼采《查拉图斯特拉》早期日译本', found:false, detail:'【文本翻译】日译本作为跨文化流传的中介证据。' }
+    ]
+  },
+  {
+    id:'lucian', title:'窗口B：路吉阿诺斯的多向投射',
+    desc:'古希腊路吉阿诺斯（琉善）→伊拉斯谟《愚人颂》、拉伯雷《巨人传》、斯威夫特《格列佛游记》、周作人“非圣无法”。',
+    form:'multi',
+    clues:[
+      { id:'c1', type:'作家自述', label:'比对伊拉斯谟《愚人颂》的讽刺自述', found:false, detail:'【作家自述】伊拉斯谟继承路吉阿诺斯式讽刺对话传统。' },
+      { id:'c2', type:'批评家论述', label:'查阅拉伯雷、斯威夫特受路吉阿诺斯影响的评论', found:false, detail:'【批评家论述】欧洲文学史确认路吉阿诺斯对多位作家的辐射。' },
+      { id:'c3', type:'文本翻译', label:'检索周作人译介路吉阿诺斯“非圣无法”论述', found:false, detail:'【文本翻译/译介】路吉阿诺斯经译介进入中国现代视野。' }
+    ]
+  },
+  {
+    id:'zhaoshi', title:'窗口C：《赵氏孤儿》→伏尔泰《中国孤儿》',
+    desc:'马若瑟法文译本（1735《中华帝国全志》）→伏尔泰改编《中国孤儿》。注意流传中的变动与启蒙过滤。',
+    form:'single',
+    clues:[
+      { id:'c1', type:'文本翻译', label:'调取马若瑟法文译本《Tchao-chi-cou-eulh》', found:false, detail:'【文本翻译】1735年杜赫德《中华帝国全志》收录
+              { id:'c2', type:'作家自述', label:'查阅伏尔泰《中国孤儿》献词与自述', found:false, detail:'【作家自述】伏尔泰承认取材中国孤儿并注入启蒙理性。' },
+      { id:'c3', type:'批评家论述', label:'收集法国批评界对《赵氏孤儿》的评论', found:false, detail:'【批评家论述】讨论中国伦理与法国古典戏剧规则冲突。' }
+    ]
+  },
+  {
+    id:'hanshan', title:'窗口D：寒山诗 → 美国“垮掉派”',
+    desc:'寒山在本土非主流，却在美国20世纪获得声誉。斯奈德英译本与垮掉派的接受构成经典流传案例。',
+    form:'multi',
+    clues:[
+      { id:'c1', type:'文本翻译', label:'调阅斯奈德英译《Encounter with Cold Mountain》', found:false, detail:'【文本翻译】斯奈德英译本推动寒山诗在美国流传。' },
+      { id:'c2', type:'批评家论述', label:'查阅美国“垮掉派”对寒山的评论', found:false, detail:'【批评家论述】垮掉派视寒山为反叛世俗的精神偶像。' },
+      { id:'c3', type:'作家自述', label:'检索寒山诗英译接受史与声誉变动', found:false, detail:'【接受史/自述】展示作品在国外声誉的升降。' }
+    ]
+  },
+  {
+    id:'tagore', title:'窗口E：泰戈尔 → 冰心《繁星·春水》',
+    desc:'泰戈尔《飞鸟集》等译介后，冰心创作《繁星》《春水》，形成群体性接受。',
+    form:'multi',
+    clues:[
+      { id:'c1', type:'文本翻译', label:'调取《飞鸟集》郑振铎译本', found:false, detail:'【文本翻译】泰戈尔诗歌中译本为中国小诗提供参照。' },
+      { id:'c2', type:'作家自述', label:'查阅冰心自述受泰戈尔影响', found:false, detail:'【作家自述】冰心明确谈到《飞鸟集》对小诗创作的启发。' },
+      { id:'c3', type:'批评家论述', label:'收集批评界关于“小诗运动”的论述', found:false, detail:'【批评家论述】将泰戈尔影响置于中国新诗发生史中评价。' }
+    ]
+  },
+  {
+    id:'dante', title:'窗口F：但丁与文艺复兴思潮跨国流传',
+    desc:'意大利文艺复兴（但丁、波提切利）向法兰西、英格兰、西班牙传播，属于思潮流派的多国群体投射。',
+    form:'multi',
+    clues:[
+      { id:'c1', type:'文本翻译', label:'检索但丁作品在法兰西的早期译介', found:false, detail:'【文本翻译】但丁《神曲》法译与批评材料。' },
+      { id:'c2', type:'批评家论述', label:'查阅英格兰对意大利文艺复兴艺术的接受', found:false, detail:'【批评家论述】英格兰接受波提切利式人文主义趣味。' },
+      { id:'c3', type:'作家自述', label:'比对西班牙黄金世纪文学中的意大利影响', found:false, detail:'【作家自述】西班牙作家自述与意大利人文主义渊源。' }
+    ]
+  },
+  {
+    id:'shijing', title:'窗口G：《诗经》/庞德与《万叶集》',
+    desc:'庞德依据费诺罗萨笔记转译中国诗（《华夏集》），形成创造性误读；《万叶集》经英译进入西方。',
+    form:'single',
+    clues:[
+      { id:'c1', type:'文本翻译', label:'调阅庞德《华夏集》（Cathay）翻译文本', found:false, detail:'【文本翻译】庞德转译中国诗，形成意象派独特译本。' },
+      { id:'c2', type:'批评家论述', label:'查阅批评家对庞德“创造性误读”的讨论', found:false, detail:'【批评家论述】学界讨论庞德翻译中的意象派改造。' },
+      { id:'c3', type:'文本翻译', label:'检索《万叶集》在西方的译介与声誉', found:false, detail:'【文本翻译】日本古典诗歌经英译进入西方视野。' }
+    ]
+  }
+];
+
+/* ================== 状态 ================== */
+let state = {
+  energy: 14,
+  rep: 100,
+  warn: 0,
+  ethic: 0,
+  activeCase: CASES[0].id,
+  solved: new Set(),
+  gameEnded: false
+};
+
+const $ = id => document.getElementById(id);
+
+function log(msg, cls='log-info'){
+  const box = $('logBox');
+  const div = document.createElement('div');
+  div.className = cls;
+  div.innerText = '> ' + msg;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function updateHeader(){
+  $('energyVal').innerText = state.energy;
+  $('repVal').innerText = state.rep;
+  $('warnVal').innerText = state.warn;
+  $('ethicVal').innerText = state.ethic;
+}
+
+function renderAll(){
+  if(state.gameEnded) return;
+  updateHeader();
+  renderSidebar();
+  renderMonitor();
+  checkPassiveEndings();
+}
+
+function checkPassiveEndings(){
+  if(state.warn >= 3){ triggerEnding('fraud'); return; }
+  if(state.ethic >= 5){ triggerEnding('peeper'); return; }
+  if(state.energy <= 0 && state.solved.size < CASES.length){
+    if(state.solved.size >= 4) triggerEnding('normal');
+    else triggerEnding('burnout');
+    return;
+  }
+  if(state.solved.size === CASES.length) triggerEnding('master');
+}
+
+function renderSidebar(){
+  const list = $('caseList');
+  list.innerHTML = '';
+  CASES.forEach(c => {
+    const solved = state.solved.has(c.id);
+    const div = document.createElement('div');
+    div.className = 'case-item' + (c.id === state.activeCase ? ' active' : '') + (solved ? ' solved' : '');
+    div.innerHTML = `
+      <span class="tag ${solved ? 'done' : 'open'}">${solved ? '已归档' : '监控'}</span>
+      <h3>${c.title}</h3>
+      <div style="color:#8b949e;font-size:.7rem">${solved ? '已结案' : '待实证'}</div>
+    `;
+    div.onclick = () => {
+      if(state.gameEnded) return;
+      state.activeCase = c.id;
+      renderAll();
+    };
+    list.appendChild(div);
+  });
+}
+
+function renderMonitor(){
+  const c = CASES.find(x => x.id === state.activeCase);
+  const solved = state.solved.has(c.id);
+  const box = $('monitorBox');
+  box.innerHTML = `
+    <div class="case-title">${c.title}</div>
+    <div class="case-desc">${c.desc}</div>
+    <div class="clue-list" id="clueList"></div>
+  `;
+  const clueList = $('clueList');
+  c.clues.forEach(clue => {
+    const btn = document.createElement('button');
+    btn.className = 'clue-btn' + (clue.found ? ' found' : '');
+    btn.disabled = clue.found || solved || state.energy <= 0 || state.gameEnded;
+    btn.innerText = clue.found ? '✅ [已实证] ' + clue.detail : '🔍 ' + clue.label + '（消耗1精力）';
+    btn.onclick = () => investigate(c, clue);
+    clueList.appendChild(btn);
+  });
+
+  const evBar = $('evidenceBar');
+  evBar.innerHTML = '';
+  ['作家自述','批评家论述','文本翻译'].forEach(type => {
+    const has = c.clues.some(cl => cl.type === type && cl.found);
+    const span = document.createElement('span');
+    span.className = 'ev-chip' + (has ? '' : ' missing');
+    span.innerText = (has ? '✔ ' : '✘ ') + type;
+    evBar.appendChild(span);
+  });
+
+  const act = $('actionBar');
+  act.innerHTML = '';
+  const foundCount = c.clues.filter(cl => cl.found).length;
+
+  const submitBtn = document.createElement('button');
+  submitBtn.className = 'action-btn primary';
+  submitBtn.innerText = solved ? '已归档' : `提交结案判定（${foundCount}/3）`;
+  submitBtn.disabled = solved || foundCount < 3 || state.gameEnded;
+  submitBtn.onclick = () => openVerdictModal(c);
+  act.appendChild(submitBtn);
+
+  const ethicBtn = document.createElement('button');
+  ethicBtn.className = 'action-btn ethic';
+  ethicBtn.innerText = '⚠ 越权调取机密档案（+2精力，伦理+1）';
+  ethicBtn.disabled = solved || state.gameEnded || state.ethic >= 5;
+  ethicBtn.onclick = () => {
+    state.energy += 2;
+    state.ethic += 1;
+    log('你越权调取了未公开档案，获得2点精力，但伦理越界+1。', 'log-ethic');
+    renderAll();
+  };
+  act.appendChild(ethicBtn);
+
+  const quitBtn = document.createElement('button');
+  quitBtn.className = 'action-btn danger';
+  quitBtn.innerText = '放弃调查（结束实验）';
+  quitBtn.disabled = state.gameEnded;
+  quitBtn.onclick = () => triggerEnding('quitter');
+  act.appendChild(quitBtn);
+}
+
+function investigate(c, clue){
+  if(state.energy <= 0 || state.gameEnded) return;
+  state.energy--;
+  clue.found = true;
+  log(`收集到【${c.title}】${clue.type}：${clue.label}`, 'log-ok');
+  renderAll();
+}
+
+function openVerdictModal(c){
+  const overlay = $('modalOverlay');
+  $('modalContent').innerHTML = `
+    <h2>结案判定：${c.title}</h2>
+    <p>请根据已收集的实证论据，判断该案例的流传形态：</p>
+    <div class="verdict-options">
+      <button class="v-opt" onclick="submitVerdict('${c.id}','single')">A. 单向流传形态（个体→个体 / 单一链条）</button>
+      <button class="v-opt" onclick="submitVerdict('${c.id}','multi')">B. 多向流传形态（个体→群体 / 多向投射）</button>
+    </div>
+  `;
+  overlay.style.display = 'flex';
+}
+
+function submitVerdict(caseId, choice){
+  const c = CASES.find(x => x.id === caseId);
+  $('modalOverlay').style.display = 'none';
+  if(choice === c.form){
+    state.solved.add(c.id);
+    state.rep += 10;
+    log(`✔ 判定正确！【${c.title}】
+     } else {
+    state.warn += 1;
+    state.rep -= 20;
+    log(`✘ 判定错误！【${c.title}】应属${c.form==='multi'?'多向':'单向'}流传。声誉-20，误判+1。`, 'log-warn');
+  }
+  renderAll();
+}
+
+const ENDINGS = {
+  master: {
+    title: '🏆 结局：学术泰斗（真结局）',
+    text: '你以实证性、根源性、历史性为准则，完整归档全部7个跨国流传案例。梵·第根的“誉舆学”精神在你手中得以彰显。比较文学界授予你最高荣誉。',
+    color: '#3fb950'
+  },
+  normal: {
+    title: '📘 结局：理性归档者（普通结局）',
+    text: '精力耗尽前你归档了部分案例。虽未穷尽所有流传链条，但坚持实证，未越伦理边界。你的档案成为后续研究者的可靠参考。',
+    color: '#58a6ff'
+  },
+  burnout: {
+    title: '💀 结局：精力枯竭的过劳研究者',
+    text: '你在无休止的文献查阅中耗尽精力，归档数不足4件。流传学研究需要持久耐力——请合理分配精力。',
+    color: '#f85149'
+  },
+  fraud: {
+    title: '🚫 结局：学术不端（误判三次）',
+    text: '你连续三次误判流传形态，被学术委员会判定为“缺乏实证精神”。你的监控室权限被吊销。',
+    color: '#f85149'
+  },
+  peeper: {
+    title: '👁 结局：过度窥探者（伦理崩坏）',
+    text: '你沉迷于越权调取机密档案，伦理越界达到上限。比较文学研究沦为窥私工具，你被取消学术资格。',
+    color: '#a371f7'
+  },
+  quitter: {
+    title: '🚪 结局：比较文学逃兵',
+    text: '你主动放弃了流传学监控实验。文献仍在跨国旅行，而你的档案室永远关闭。',
+    color: '#8b949e'
+  }
+};
+
+function triggerEnding(type){
+  if(state.gameEnded) return;
+  state.gameEnded = true;
+  const e = ENDINGS[type];
+  const overlay = $('modalOverlay');
+  $('modalContent').innerHTML = `
+    <h2 style="color:${e.color}">${e.title}</h2>
+    <div class="ending-box">${e.text}</div>
+    <p>统计：归档案例 <b>${state.solved.size}/7</b>｜学术声誉 <b>${state.rep}</b>｜误判 <b>${state.warn}</b>｜伦理越界 <b>${state.ethic}</b>｜剩余精力 <b>${state.energy}</b></p>
+    <button class="action-btn primary" onclick="location.reload()">重启监控室</button>
+  `;
+  overlay.style.display = 'flex';
+}
+
+log('系统启动：比较文学流传学监控室（多结局版）。', 'log-info');
+log('收集【作家自述/批评家论述/文本翻译】三类实证后提交判定。', 'log-info');
+log('小心：误判3次或伦理越界5次将触发坏结局。', 'log-warn');
+renderAll();
+</script>
+</body>
+</html>
